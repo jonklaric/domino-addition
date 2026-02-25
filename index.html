@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Domino Addition</title>
+<style>
+  /* ── CSS Custom Properties ── */
+  :root {
+    --bg: #FFF8F0;
+    --domino-bg: #FFFFFF;
+    --domino-bg-end: #F9F6F2;
+    --domino-border: #C5B9A8;
+    --domino-shadow: rgba(120, 100, 70, 0.25);
+    --dot-color: #1A1A1A;
+    --dot-highlight: rgba(255, 255, 255, 0.35);
+    --title-color: #4A3728;
+    --label-bg: #5B8A7A;
+    --label-text: #FFFFFF;
+    --timer-ring: #E8836B;
+    --timer-text: #4A3728;
+    --control-text: #7A6B5D;
+    --control-hover: #4A3728;
+    --control-border: #D9CFC2;
+    --divider: #C5B9A8;
+
+    --domino-w: clamp(180px, 25vw, 320px);
+    --dot-size: 12%;
+    --gap: clamp(16px, 3vw, 40px);
+  }
+
+  /* ── Reset & Base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    font-family: Georgia, 'Times New Roman', serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: clamp(12px, 2vh, 24px) clamp(20px, 4vw, 48px);
+  }
+
+  .header h1 {
+    color: var(--title-color);
+    font-size: clamp(1.4rem, 3.5vw, 2.6rem);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  /* ── Timer ── */
+  .timer-container {
+    position: relative;
+    width: clamp(52px, 7vw, 80px);
+    height: clamp(52px, 7vw, 80px);
+    flex-shrink: 0;
+  }
+
+  .timer-svg {
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+
+  .timer-track {
+    fill: none;
+    stroke: #E8D5C4;
+    stroke-width: 5;
+  }
+
+  .timer-ring {
+    fill: none;
+    stroke: var(--timer-ring);
+    stroke-width: 5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.25s linear;
+  }
+
+  .timer-ring.warning {
+    animation: pulse-ring 1s ease-in-out infinite;
+  }
+
+  .timer-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Georgia, serif;
+    font-size: clamp(0.85rem, 1.8vw, 1.25rem);
+    font-weight: 700;
+    color: var(--timer-text);
+  }
+
+  .timer-text.warning {
+    color: var(--timer-ring);
+  }
+
+  @keyframes pulse-ring {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  /* ── Main Grid ── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(8px, 1.5vh, 16px) clamp(16px, 3vw, 32px);
+    gap: var(--gap);
+  }
+
+  .domino-row {
+    display: flex;
+    justify-content: center;
+    gap: var(--gap);
+  }
+
+  /* ── Domino Card ── */
+  .domino-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(6px, 1vh, 14px);
+    opacity: 0;
+    transform: translateY(30px);
+  }
+
+  .domino-card.enter {
+    animation: domino-enter 0.45s cubic-bezier(0.34, 1.4, 0.64, 1) forwards;
+  }
+
+  .domino-card.exit {
+    animation: domino-exit 0.3s ease-in forwards;
+  }
+
+  .domino-card.idle {
+    opacity: 1;
+    transform: translateY(0);
+    animation: breathe 4s ease-in-out infinite;
+  }
+
+  @keyframes domino-enter {
+    from { opacity: 0; transform: translateY(30px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes domino-exit {
+    from { opacity: 1; transform: translateY(0); }
+    to   { opacity: 0; transform: translateY(20px); }
+  }
+
+  @keyframes breathe {
+    0%, 100% { box-shadow: none; }
+    50% { box-shadow: 0 0 0 0 transparent; }
+  }
+
+  /* ── Domino Tile ── */
+  .domino {
+    width: var(--domino-w);
+    aspect-ratio: 2 / 1;
+    background: linear-gradient(135deg, var(--domino-bg) 0%, var(--domino-bg-end) 100%);
+    border: 2.5px solid var(--domino-border);
+    border-radius: clamp(8px, 1.2vw, 16px);
+    display: flex;
+    align-items: stretch;
+    position: relative;
+    box-shadow:
+      0 2px 4px var(--domino-shadow),
+      0 6px 16px rgba(120, 100, 70, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    overflow: hidden;
+  }
+
+  .domino-card.idle .domino {
+    animation: breathe-shadow 4s ease-in-out infinite;
+  }
+
+  @keyframes breathe-shadow {
+    0%, 100% {
+      box-shadow:
+        0 2px 4px var(--domino-shadow),
+        0 6px 16px rgba(120, 100, 70, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+    50% {
+      box-shadow:
+        0 4px 8px var(--domino-shadow),
+        0 10px 24px rgba(120, 100, 70, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+  }
+
+  /* Divider line */
+  .domino::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 10%;
+    bottom: 10%;
+    width: 2px;
+    background: var(--divider);
+    transform: translateX(-50%);
+    border-radius: 1px;
+  }
+
+  /* ── Domino Half ── */
+  .domino-half {
+    flex: 1;
+    position: relative;
+    padding: 10%;
+  }
+
+  /* ── Dot ── */
+  .dot {
+    position: absolute;
+    width: var(--dot-size);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, #555, var(--dot-color) 60%);
+    box-shadow: inset 0 1.5px 3px rgba(0, 0, 0, 0.5), inset 0 -0.5px 1px rgba(255, 255, 255, 0.1);
+  }
+
+  /* ── Dot positions ──
+     Conceptual 4-column x 4-row grid within each half
+     Columns: left=15%, mid-left=38%, mid-right=62%, right=85%
+     Rows: top=12%, upper-mid=33%, center=50%, lower-mid=67%, bottom=88%
+     Adjusted for dot centering with transform
+  */
+  .dot { transform: translate(-50%, -50%); }
+
+  /* Row positions */
+  .dot.r-top    { top: 14%; }
+  .dot.r-upper  { top: 33%; }
+  .dot.r-mid    { top: 50%; }
+  .dot.r-lower  { top: 67%; }
+  .dot.r-bot    { top: 86%; }
+
+  /* 4-row positions for value 10 (3-2-2-3 layout) */
+  .dot.r-ten1   { top: 12%; }
+  .dot.r-ten2   { top: 38%; }
+  .dot.r-ten3   { top: 62%; }
+  .dot.r-ten4   { top: 88%; }
+
+  /* Column positions */
+  .dot.c-left      { left: 22%; }
+  .dot.c-mid       { left: 50%; }
+  .dot.c-right     { left: 78%; }
+  .dot.c-mid-left  { left: 36%; }
+  .dot.c-mid-right { left: 64%; }
+
+  /* ── Number Label ── */
+  .domino-label {
+    color: var(--label-bg);
+    font-size: clamp(1.4rem, 3vw, 2.2rem);
+    font-weight: 700;
+    font-family: Georgia, serif;
+  }
+
+  /* ── Teacher Controls (Footer) ── */
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(10px, 2vw, 24px);
+    padding: clamp(8px, 1.5vh, 16px) clamp(20px, 4vw, 48px);
+    border-top: 1px solid var(--control-border);
+    flex-wrap: wrap;
+    position: relative;
+  }
+
+  .copyright {
+    position: absolute;
+    right: clamp(12px, 2vw, 24px);
+    bottom: 50%;
+    transform: translateY(50%);
+    font-family: Georgia, serif;
+    font-size: clamp(0.6rem, 1vw, 0.75rem);
+    color: var(--control-text);
+    opacity: 0.6;
+  }
+
+  .btn {
+    font-family: Georgia, serif;
+    font-size: clamp(0.75rem, 1.3vw, 0.95rem);
+    color: var(--control-text);
+    background: none;
+    border: 1.5px solid var(--control-border);
+    border-radius: 6px;
+    padding: 6px 14px;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s, background 0.2s;
+    user-select: none;
+  }
+
+  .btn:hover {
+    color: var(--control-hover);
+    border-color: var(--control-hover);
+    background: rgba(74, 55, 40, 0.05);
+  }
+
+  .timer-options {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-family: Georgia, serif;
+    font-size: clamp(0.7rem, 1.2vw, 0.85rem);
+    color: var(--control-text);
+  }
+
+  .timer-options span {
+    margin-right: 4px;
+  }
+
+  .timer-btn {
+    font-family: Georgia, serif;
+    font-size: clamp(0.7rem, 1.2vw, 0.85rem);
+    color: var(--control-text);
+    background: none;
+    border: 1.5px solid var(--control-border);
+    border-radius: 4px;
+    padding: 3px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .timer-btn:hover {
+    color: var(--control-hover);
+    border-color: var(--control-hover);
+  }
+
+  .timer-btn.active {
+    background: var(--label-bg);
+    color: #fff;
+    border-color: var(--label-bg);
+  }
+
+  /* ── Reduced Motion ── */
+  @media (prefers-reduced-motion: reduce) {
+    .domino-card.enter { animation: fade-in 0.3s ease forwards; }
+    .domino-card.exit  { animation: fade-out 0.3s ease forwards; }
+    .domino-card.idle .domino { animation: none; }
+    .timer-ring.warning { animation: none; }
+
+    @keyframes fade-in {
+      from { opacity: 0; } to { opacity: 1; }
+    }
+    @keyframes fade-out {
+      from { opacity: 1; } to { opacity: 0; }
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <h1>Domino Addition</h1>
+  <div class="timer-container">
+    <svg class="timer-svg" viewBox="0 0 60 60">
+      <circle class="timer-track" cx="30" cy="30" r="26" />
+      <circle class="timer-ring" id="timerRing" cx="30" cy="30" r="26"
+        stroke-dasharray="163.36" stroke-dashoffset="0" />
+    </svg>
+    <div class="timer-text" id="timerText">90</div>
+  </div>
+</div>
+
+<!-- Main: domino grid -->
+<div class="main" id="main">
+  <div class="domino-row" id="row1"></div>
+  <div class="domino-row" id="row2"></div>
+</div>
+
+<!-- Footer: teacher controls -->
+<div class="footer">
+  <button class="btn" id="btnPause">Pause</button>
+  <button class="btn" id="btnNew">New Dominoes</button>
+  <div class="timer-options">
+    <span>Max dots:</span>
+    <button class="timer-btn max-btn" data-max="6">6</button>
+    <button class="timer-btn max-btn" data-max="7">7</button>
+    <button class="timer-btn max-btn" data-max="8">8</button>
+    <button class="timer-btn max-btn" data-max="9">9</button>
+    <button class="timer-btn max-btn" data-max="10">10</button>
+  </div>
+  <div class="timer-options">
+    <span>Timer:</span>
+    <button class="timer-btn dur-btn" data-dur="90">90s</button>
+    <button class="timer-btn dur-btn" data-dur="105">105s</button>
+    <button class="timer-btn dur-btn" data-dur="120">120s</button>
+  </div>
+  <span class="copyright" id="copyright"></span>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ──────────────────────────────
+     Dot layout definitions
+     Each value maps to an array of [row-class, col-class] pairs.
+     Row classes: r-top, r-upper, r-mid, r-lower, r-bot
+     Col classes: c-left, c-mid, c-right
+     Extra row: r-extra (between r-top and r-upper)
+  ────────────────────────────── */
+  const DOT_LAYOUTS = {
+    0: [],
+    1: [['r-mid', 'c-mid']],
+    2: [['r-top', 'c-right'], ['r-bot', 'c-left']],
+    3: [['r-top', 'c-right'], ['r-mid', 'c-mid'], ['r-bot', 'c-left']],
+    4: [['r-top', 'c-left'], ['r-top', 'c-right'], ['r-bot', 'c-left'], ['r-bot', 'c-right']],
+    5: [['r-top', 'c-left'], ['r-top', 'c-right'], ['r-mid', 'c-mid'], ['r-bot', 'c-left'], ['r-bot', 'c-right']],
+    6: [['r-top', 'c-left'], ['r-top', 'c-right'], ['r-mid', 'c-left'], ['r-mid', 'c-right'], ['r-bot', 'c-left'], ['r-bot', 'c-right']],
+    7: [['r-top', 'c-left'], ['r-top', 'c-right'], ['r-mid', 'c-left'], ['r-mid', 'c-mid'], ['r-mid', 'c-right'], ['r-bot', 'c-left'], ['r-bot', 'c-right']],
+    8: [['r-top', 'c-left'], ['r-top', 'c-right'], ['r-upper', 'c-mid'], ['r-mid', 'c-left'], ['r-mid', 'c-right'], ['r-lower', 'c-mid'], ['r-bot', 'c-left'], ['r-bot', 'c-right']],
+    9: [['r-top', 'c-left'], ['r-top', 'c-mid'], ['r-top', 'c-right'], ['r-mid', 'c-left'], ['r-mid', 'c-mid'], ['r-mid', 'c-right'], ['r-bot', 'c-left'], ['r-bot', 'c-mid'], ['r-bot', 'c-right']],
+    10: [['r-ten1', 'c-left'], ['r-ten1', 'c-mid'], ['r-ten1', 'c-right'], ['r-ten2', 'c-mid-left'], ['r-ten2', 'c-mid-right'], ['r-ten3', 'c-mid-left'], ['r-ten3', 'c-mid-right'], ['r-ten4', 'c-left'], ['r-ten4', 'c-mid'], ['r-ten4', 'c-right']]
+  };
+
+  /* ──────────────────────────────
+     Generate all 121 combinations, shuffle, pick 5
+  ────────────────────────────── */
+  function generateDominoes() {
+    const all = [];
+    for (let a = 0; a <= maxDots; a++) {
+      for (let b = 0; b <= maxDots; b++) {
+        all.push([a, b]);
+      }
+    }
+    // Fisher-Yates shuffle
+    for (let i = all.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [all[i], all[j]] = [all[j], all[i]];
+    }
+    return all.slice(0, 5);
+  }
+
+  /* ──────────────────────────────
+     Build domino-half HTML
+  ────────────────────────────── */
+  function renderHalf(value) {
+    const dots = DOT_LAYOUTS[value];
+    let html = '<div class="domino-half">';
+    for (const [r, c] of dots) {
+      html += '<div class="dot ' + r + ' ' + c + '"></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  /* ──────────────────────────────
+     Build a full domino card
+  ────────────────────────────── */
+  const LABELS = ['1', '2', '3', '4', '5'];
+
+  function renderCard(pair, index) {
+    const card = document.createElement('div');
+    card.className = 'domino-card';
+    card.innerHTML =
+      '<div class="domino">' +
+        renderHalf(pair[0]) +
+        renderHalf(pair[1]) +
+      '</div>' +
+      '<div class="domino-label">' + LABELS[index] + '</div>';
+    return card;
+  }
+
+  /* ──────────────────────────────
+     DOM references
+  ────────────────────────────── */
+  const row1 = document.getElementById('row1');
+  const row2 = document.getElementById('row2');
+  const timerRing = document.getElementById('timerRing');
+  const timerText = document.getElementById('timerText');
+  const btnPause = document.getElementById('btnPause');
+  const btnNew = document.getElementById('btnNew');
+  const durBtns = document.querySelectorAll('.dur-btn');
+  const maxBtns = document.querySelectorAll('.max-btn');
+
+  /* ──────────────────────────────
+     State
+  ────────────────────────────── */
+  let duration = 90;          // seconds
+  let maxDots = 10;           // max value per half (6-10)
+  let paused = false;
+  let startTime = Date.now();
+  let elapsed = 0;            // seconds already counted before current run
+  let rafId = null;
+  let transitioning = false;
+
+  const CIRCUMFERENCE = 2 * Math.PI * 26; // ~163.36
+
+  /* ──────────────────────────────
+     Timer rendering
+  ────────────────────────────── */
+  function updateTimer() {
+    if (paused || transitioning) {
+      rafId = requestAnimationFrame(updateTimer);
+      return;
+    }
+
+    const now = Date.now();
+    const totalElapsed = elapsed + (now - startTime) / 1000;
+    const remaining = Math.max(0, duration - totalElapsed);
+    const secs = Math.ceil(remaining);
+
+    // Update text
+    timerText.textContent = secs;
+
+    // Update ring
+    const fraction = remaining / duration;
+    timerRing.setAttribute('stroke-dashoffset', String(CIRCUMFERENCE * (1 - fraction)));
+
+    // Warning state in last 5 seconds
+    if (secs <= 5 && secs > 0) {
+      timerRing.classList.add('warning');
+      timerText.classList.add('warning');
+    } else {
+      timerRing.classList.remove('warning');
+      timerText.classList.remove('warning');
+    }
+
+    if (remaining <= 0) {
+      transitionDominoes();
+    } else {
+      rafId = requestAnimationFrame(updateTimer);
+    }
+  }
+
+  /* ──────────────────────────────
+     Reset timer
+  ────────────────────────────── */
+  function resetTimer() {
+    startTime = Date.now();
+    elapsed = 0;
+    timerText.textContent = duration;
+    timerRing.setAttribute('stroke-dashoffset', '0');
+    timerRing.classList.remove('warning');
+    timerText.classList.remove('warning');
+  }
+
+  /* ──────────────────────────────
+     Transition: exit old, enter new
+  ────────────────────────────── */
+  function transitionDominoes() {
+    if (transitioning) return;
+    transitioning = true;
+
+    // Mark current cards as exiting
+    const cards = document.querySelectorAll('.domino-card');
+    cards.forEach(function (c) {
+      c.classList.remove('idle', 'enter');
+      c.classList.add('exit');
+    });
+
+    // After exit animation, render new set
+    setTimeout(function () {
+      const dominoes = generateDominoes();
+      row1.innerHTML = '';
+      row2.innerHTML = '';
+
+      // Row 1: indices 0,1,2 — Row 2: indices 3,4
+      for (let i = 0; i < 3; i++) {
+        const card = renderCard(dominoes[i], i);
+        card.classList.add('enter');
+        card.style.animationDelay = (i * 80) + 'ms';
+        row1.appendChild(card);
+      }
+      for (let i = 3; i < 5; i++) {
+        const card = renderCard(dominoes[i], i);
+        card.classList.add('enter');
+        card.style.animationDelay = (i * 80) + 'ms';
+        row2.appendChild(card);
+      }
+
+      // After enter animation finishes, switch to idle
+      setTimeout(function () {
+        document.querySelectorAll('.domino-card').forEach(function (c) {
+          c.classList.remove('enter');
+          c.style.animationDelay = '';
+          c.classList.add('idle');
+        });
+        transitioning = false;
+        resetTimer();
+        if (!paused) {
+          rafId = requestAnimationFrame(updateTimer);
+        }
+      }, 500);
+    }, 320);
+  }
+
+  /* ──────────────────────────────
+     Teacher controls
+  ────────────────────────────── */
+
+  // Pause / Resume
+  btnPause.addEventListener('click', function () {
+    if (paused) {
+      // Resume
+      paused = false;
+      startTime = Date.now();
+      btnPause.textContent = 'Pause';
+      rafId = requestAnimationFrame(updateTimer);
+    } else {
+      // Pause — record how far we've come
+      paused = true;
+      elapsed += (Date.now() - startTime) / 1000;
+      btnPause.textContent = 'Resume';
+      if (rafId) cancelAnimationFrame(rafId);
+    }
+  });
+
+  // New Dominoes
+  btnNew.addEventListener('click', function () {
+    if (rafId) cancelAnimationFrame(rafId);
+    transitionDominoes();
+  });
+
+  // Timer duration buttons
+  durBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      durBtns.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      duration = parseInt(btn.getAttribute('data-dur'), 10);
+      // Restart timer with new duration
+      resetTimer();
+      if (!paused) {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(updateTimer);
+      }
+    });
+  });
+
+  // Max dots buttons
+  maxBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      maxBtns.forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      maxDots = parseInt(btn.getAttribute('data-max'), 10);
+      // Deal new dominoes with updated range
+      if (rafId) cancelAnimationFrame(rafId);
+      transitionDominoes();
+    });
+  });
+
+  /* ──────────────────────────────
+     Initialisation
+  ────────────────────────────── */
+  document.addEventListener('DOMContentLoaded', function () {
+    // Set default active buttons
+    durBtns.forEach(function (b) {
+      if (b.getAttribute('data-dur') === String(duration)) {
+        b.classList.add('active');
+      }
+    });
+    maxBtns.forEach(function (b) {
+      if (b.getAttribute('data-max') === String(maxDots)) {
+        b.classList.add('active');
+      }
+    });
+
+    // Initial deal
+    const dominoes = generateDominoes();
+    for (let i = 0; i < 3; i++) {
+      const card = renderCard(dominoes[i], i);
+      card.classList.add('enter');
+      card.style.animationDelay = (i * 80) + 'ms';
+      row1.appendChild(card);
+    }
+    for (let i = 3; i < 5; i++) {
+      const card = renderCard(dominoes[i], i);
+      card.classList.add('enter');
+      card.style.animationDelay = (i * 80) + 'ms';
+      row2.appendChild(card);
+    }
+
+    // Switch to idle after entrance
+    setTimeout(function () {
+      document.querySelectorAll('.domino-card').forEach(function (c) {
+        c.classList.remove('enter');
+        c.style.animationDelay = '';
+        c.classList.add('idle');
+      });
+    }, 500);
+
+    // Copyright
+    var year = new Date().getFullYear();
+    document.getElementById('copyright').textContent =
+      '\u00A9 2026' + (year > 2026 ? '-' + year : '') + ' Jonathan Klaric';
+
+    // Start timer
+    resetTimer();
+    rafId = requestAnimationFrame(updateTimer);
+  });
+})();
+</script>
+</body>
+</html>
